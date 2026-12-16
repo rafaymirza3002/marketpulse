@@ -44,11 +44,12 @@ resource "aws_iam_role_policy" "ingest" {
 
 # ---- Functions ----
 data "archive_file" "fn" {
-  for_each    = local.fns
-  type        = "zip"
-  source_dir  = "${var.src_dir}/${each.value.dir}"
-  output_path = "${var.build_dir}/${each.key}.zip"
-  excludes    = ["__pycache__"]
+  for_each         = local.fns
+  type             = "zip"
+  source_dir       = "${var.src_dir}/${each.value.dir}"
+  output_path      = "${var.build_dir}/${each.key}.zip"
+  excludes         = ["__pycache__"]
+  output_file_mode = "0666" # same zip bytes on Windows and Linux CI
 }
 
 resource "aws_cloudwatch_log_group" "fn" {

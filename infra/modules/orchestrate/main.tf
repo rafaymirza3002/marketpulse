@@ -41,10 +41,11 @@ resource "aws_iam_role_policy_attachment" "resolve_logs" {
 }
 
 data "archive_file" "resolve" {
-  type        = "zip"
-  source_dir  = "${var.src_dir}/lambdas/resolve_date"
-  output_path = "${var.build_dir}/mp-resolve-date.zip"
-  excludes    = ["__pycache__"]
+  type             = "zip"
+  source_dir       = "${var.src_dir}/lambdas/resolve_date"
+  output_path      = "${var.build_dir}/mp-resolve-date.zip"
+  excludes         = ["__pycache__"]
+  output_file_mode = "0666" # same zip bytes on Windows and Linux CI
 }
 
 resource "aws_cloudwatch_log_group" "resolve" {

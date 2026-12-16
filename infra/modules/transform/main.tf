@@ -118,10 +118,11 @@ resource "aws_iam_role_policy" "sentiment" {
 }
 
 data "archive_file" "sentiment" {
-  type        = "zip"
-  source_dir  = "${var.src_dir}/lambdas/score_sentiment"
-  output_path = "${var.build_dir}/mp-score-sentiment.zip"
-  excludes    = ["__pycache__"]
+  type             = "zip"
+  source_dir       = "${var.src_dir}/lambdas/score_sentiment"
+  output_path      = "${var.build_dir}/mp-score-sentiment.zip"
+  excludes         = ["__pycache__"]
+  output_file_mode = "0666" # same zip bytes on Windows and Linux CI
 }
 
 resource "aws_cloudwatch_log_group" "sentiment" {
