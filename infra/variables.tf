@@ -27,6 +27,7 @@ variable "tickers" {
 
 variable "alert_email" {
   type        = string
+  sensitive   = true # redacted in plan output: Actions logs of a public repo are public
   description = "Receives pipeline OK / FAILED emails and alarms. Set in terraform.tfvars."
 }
 
