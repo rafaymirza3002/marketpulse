@@ -1,7 +1,19 @@
 # Optional (guide 8.4): lets GitHub Actions in var.github_repo deploy without stored keys.
 # Off by default: set github_repo = "owner/marketpulse" in terraform.tfvars to create it.
 
-locals { gh_enabled = var.github_repo != "" }
+locals {
+  gh_enabled = var.github_repo != ""
+  gh_owner   = split("/", var.github_repo)[0]
+  gh_name    = try(split("/", var.github_repo)[1], "")
+  # GitHub's OIDC "sub" may use the classic form  repo:owner/name:...
+  # or the immutable-ID form                      repo:owner@<id>/name@<id>:...
+  gh_prefixes = ["repo:${var.github_repo}", "repo:${local.gh_owner}@*/${local.gh_name}@*"]
+  gh_subjects = flatten([for p in local.gh_prefixes : [
+    "${p}:ref:refs/heads/main",
+    "${p}:pull_request",
+    "${p}:environment:production",
+  ]])
+}
 
 resource "aws_iam_openid_connect_provider" "github" {
   count          = local.gh_enabled ? 1 : 0
@@ -20,11 +32,7 @@ resource "aws_iam_role" "github_deploy" {
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
-        StringLike = { "token.actions.githubusercontent.com:sub" = [
-          "repo:${var.github_repo}:ref:refs/heads/main",
-          "repo:${var.github_repo}:pull_request",
-          "repo:${var.github_repo}:environment:production",
-        ] }
+        StringLike   = { "token.actions.githubusercontent.com:sub" = local.gh_subjects }
       }
     }]
   })
