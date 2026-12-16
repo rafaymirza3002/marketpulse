@@ -1,0 +1,91 @@
+{
+  "Comment": "MarketPulse nightly pipeline",
+  "StartAt": "ResolveDate",
+  "States": {
+    "ResolveDate": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${resolve_date_fn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "BronzeToSilver"
+    },
+    "BronzeToSilver": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {"JobName": "${bronze_to_silver_job}", "Arguments": {"--process_date.$": "$.process_date"}},
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "ScoreSentiment"
+    },
+    "ScoreSentiment": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {"FunctionName": "${score_sentiment_fn}", "Payload.$": "$"},
+      "OutputPath": "$.Payload",
+      "Retry": [{"ErrorEquals": ["Lambda.TooManyRequestsException", "Lambda.ServiceException"], "IntervalSeconds": 5, "MaxAttempts": 2, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "SilverToGold"
+    },
+    "SilverToGold": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": {"JobName": "${silver_to_gold_job}", "Arguments": {"--process_date.$": "$.process_date"}},
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "QualityCheck"
+    },
+    "QualityCheck": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::athena:startQueryExecution.sync",
+      "Parameters": {"WorkGroup": "${workgroup}", "QueryString.$": "$.qc_sql"},
+      "ResultPath": "$.qc",
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "GetQcResult"
+    },
+    "GetQcResult": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:athena:getQueryResults",
+      "Parameters": {"QueryExecutionId.$": "$.qc.QueryExecution.QueryExecutionId"},
+      "ResultSelector": {"verdict.$": "$.ResultSet.Rows[1].Data[0].VarCharValue"},
+      "ResultPath": "$.qcResult",
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotifyFail"}],
+      "Next": "QcPassed"
+    },
+    "QcPassed": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.qcResult.verdict", "StringEquals": "OK", "Next": "NotifyOk"}],
+      "Default": "QcFailed"
+    },
+    "QcFailed": {
+      "Type": "Pass",
+      "Result": {"Error": "QualityCheckFailed", "Cause": "silver_prices empty or has null prices"},
+      "ResultPath": "$.error",
+      "Next": "NotifyFail"
+    },
+    "NotifyOk": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${topic_arn}",
+        "Subject": "MarketPulse: pipeline OK",
+        "Message.$": "States.Format('OK for {}. Headlines scored: {} (method: {})', $.process_date, $.scored, $.sentiment_method)"
+      },
+      "ResultPath": null,
+      "Next": "Done"
+    },
+    "NotifyFail": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${topic_arn}",
+        "Subject": "MarketPulse: pipeline FAILED",
+        "Message.$": "States.JsonToString($.error)"
+      },
+      "ResultPath": null,
+      "Next": "Failed"
+    },
+    "Failed": {"Type": "Fail", "Error": "PipelineFailed", "Cause": "See the failure email"},
+    "Done": {"Type": "Succeed"}
+  }
+}

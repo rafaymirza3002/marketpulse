@@ -1,0 +1,5 @@
+[
+  {"category": "company", "datetime": 1765210000, "headline": "Apple beats estimates as iPhone sales surge", "id": 101, "image": "", "related": "AAPL", "source": "Reuters", "summary": "Strong quarter.", "url": "https://example.com/101"},
+  {"category": "company", "datetime": 1765220000, "headline": "Apple faces EU antitrust probe", "id": 102, "image": "", "related": "AAPL", "source": "Bloomberg", "summary": "Regulators.", "url": "https://example.com/102"},
+  {"category": "company", "datetime": 1765200000, "headline": "", "id": 103, "image": "", "related": "AAPL", "source": "X", "summary": "", "url": ""}
+]

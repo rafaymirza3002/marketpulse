@@ -1,0 +1,6 @@
+# laptop: dashboard + view script
+boto3
+botocore[crt]   # needed for credentials from `aws login`
+pandas
+awswrangler
+streamlit

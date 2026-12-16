@@ -1,0 +1,15 @@
+.env
+*.csv
+.aws/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+__pycache__/
+*.zip
+infra/build/
+.venv/
+.pytest_cache/
+infra/tfplan
+.claude/
