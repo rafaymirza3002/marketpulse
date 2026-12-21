@@ -27,8 +27,22 @@ st.markdown(
 )
 
 
+# @st.cache_resource
+# def session():
+#     return boto3.Session(profile_name=PROFILE, region_name=REGION)
+
 @st.cache_resource
 def session():
+    try:
+        aws = dict(st.secrets["aws"])
+    except Exception:
+        aws = None
+    if aws:
+        return boto3.Session(
+            aws_access_key_id=aws["access_key_id"],
+            aws_secret_access_key=aws["secret_access_key"],
+            region_name=REGION,
+        )
     return boto3.Session(profile_name=PROFILE, region_name=REGION)
 
 
